@@ -6,10 +6,9 @@ from aiodeepseek.http import _config
 from aiodeepseek.http._sse import _coerce_message_id, _extract_fragment, _extract_message_id
 from aiodeepseek.log import _log, _log_request
 from aiodeepseek.types.enums import ModelType
-from aiodeepseek.types.exceptions import DeepSeekError, raise_for_sse_hint
+from aiodeepseek.types.exceptions import DeepSeekError, raise_for_sse_hint, raise_for_api_response
 from aiodeepseek.types.models.classes import UploadedImage
 from aiodeepseek.clients.auth import _AuthClient
-
 
 class _ChatClient(_AuthClient):
     """Extends :class:`_AuthClient` with SSE-based chat streaming."""
@@ -29,6 +28,11 @@ class _ChatClient(_AuthClient):
 
         Fetches and solves a PoW challenge before each request, then consumes
         the SSE response line by line.
+
+        Resomese may be:
+        data: {...}
+        event: {...}
+        {"code":40303,"msg":"CHALLENGE_REQUIRED","data":{"provider":"hcaptcha"
 
         Args:
             token: Valid bearer token.
@@ -77,6 +81,7 @@ class _ChatClient(_AuthClient):
             "action": None,
             "preempt": False,
             "model_type": model,
+            "shumei_device_id": self._shumei_device_id,
         }
 
         _log_request("STREAM CHAT REQUEST", BASE_URL + COMPLETION_PATH, headers, body)
@@ -115,24 +120,34 @@ class _ChatClient(_AuthClient):
                     _log.debug("SSE: %s", line)
 
                 if line.startswith("event:"):
-                    current_event = line[6:].strip()
+                    current_event = line[6:].strip() # hint, next should startswith data:, processed in HINT STEP.
                     continue
+
+                if line.startswith("{\"code\""):
+                    try:
+                        event = json.loads(line) # 2) decode
+                        raise_for_api_response("stream_chat", event)
+                    except json.JSONDecodeError:
+                        current_event = "message"
+                        continue
 
                 if not line.startswith("data:"):
                     current_event = "message"
                     continue
 
+                # 1) start with data:
                 data_str: str = line[5:].strip()
                 if not data_str or data_str == "[DONE]":
                     current_event = "message"
                     continue
 
                 try:
-                    event = json.loads(data_str)
+                    event = json.loads(data_str) # 2) decode
                 except json.JSONDecodeError:
                     current_event = "message"
                     continue
 
+                # - HINT STEP
                 if (
                         current_event == "hint"
                         and isinstance(event, dict)

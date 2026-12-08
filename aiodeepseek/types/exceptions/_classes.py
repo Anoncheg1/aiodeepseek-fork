@@ -169,6 +169,10 @@ def _register_sse_hint(pattern: str) -> Callable[[Type[DeepSeekError]], Type[Dee
 class AuthorizationError(DeepSeekAPIError):
     """Raised when the bearer token is invalid or expired (API code 40003)."""
 
+@_register_api_error(40303)
+class ChallengeRequired(AuthorizationError):
+    """Request for captcha (API code 40303)."""
+
 
 @_register_api_error_specific(40003, "invalid token")
 class InvalidToken(AuthorizationError):
@@ -193,4 +197,3 @@ class InvalidRefFileIdError(DeepSeekBizError):
     Usually indicates that the uploaded file is invalid, empty, still processing,
     or rejected by DeepSeek file parsing backend.
     """
-

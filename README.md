@@ -216,3 +216,5 @@ Require:
 
 
 https://github.com/cheaper-inference/OmniRoute/blob/997ece8ef0b59e438e41036641a5230311d848db/.omo/deepseek-web-integration/RESEARCH_DISCOVERY.md#1
+
+https://github.com/downloaddoctor/zerokey/blob/687fda1ed6a27ef5e20d17ef1f0addfd650058bf/providers/deepseek/api.md

@@ -9,9 +9,9 @@ def _extract_fragment(event: Dict) -> str:
     """Extract a text fragment from a single DeepSeek SSE event dict.
 
     The stream uses at least three event shapes to carry text:
-    an ``{\"o\": \"APPEND\", \"v\": \"<fragment>\"}`` patch operation, a bare
-    ``{\"v\": \"<fragment>\"}`` shorthand with no operation or path keys, and the
-    initial ``{\"v\": {\"response\": {\"fragments\": [...]}}}`` bulk object that
+    an ``{"o": "APPEND", "v": "<fragment>"}`` patch operation, a bare
+    ``{"v": "<fragment>"}`` shorthand with no operation or path keys, and the
+    initial ``{"v": {"response": {"fragments": [...]}}}`` bulk object that
     opens each turn.
 
     Args:
@@ -23,17 +23,13 @@ def _extract_fragment(event: Dict) -> str:
     """
     o = event.get("o", "")
     v = event.get("v")
-
     if o == "APPEND" and isinstance(v, str):
         return v
-
     if v is not None and "p" not in event and "o" not in event and isinstance(v, str):
         return v
-
     if isinstance(v, dict) and "response" in v:
         fragments = v["response"].get("fragments", [])
-        return "".join(f.get("content", "") for f in fragments)
-
+        return "".join(f.get("content") or "" for f in fragments)
     return ""
 
 

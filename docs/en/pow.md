@@ -37,10 +37,15 @@ That means up to 144,000 Keccak-256 hashes may need to be computed in the worst 
 
 ## Performance
 
-### Linux simple compilation
+### Compilation
 
 ```bash
-g++ -O3 -Wall -shared -std=c++17 -fPIC $(python3 -m pybind11 --includes) _pow.cpp -o _pow$(python3-config --extension-suffix)
+g++ -O3 -Wall -shared -std=c++17 -fPIC _pow.cpp -o _pow$(python3-config --extension-suffix)
+```
+For Linix:
+
+```bash
+g++ -O3 -flto -Wall -shared -std=c++17 -fPIC _pow.cpp -o _pow_c.so
 ```
 
 ### C++ extension

@@ -71,7 +71,7 @@ class DeepSeekClient(_FilesClient):
             )
 
         # ---- validate token once and print user info --------------------
-        await self._fetch_user_info(self.token, timeout=timeout)
+        await self._fetch_user_info()
         # ---- get chat_session_id
         self._session_id = await self.create_chat_session()
 

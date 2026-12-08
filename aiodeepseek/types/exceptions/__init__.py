@@ -34,6 +34,7 @@ __all__ = [
     "DeepSeekAPIError",
     "DeepSeekBizError",
     "AuthorizationError",
+    "ChallengeRequired",
     "InvalidToken",
     "VisionUnavailableError",
     "WrongCredentialsError",

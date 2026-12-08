@@ -5,6 +5,8 @@ from typing import List
 
 
 DEVICE_IDS: List[str] = [
+    "BajwOFf6j3ra3XbUlG2a/Ndon+r0RYxAhfLC9i339j14YNPZvfOL6HU8OM52AxGwa7Xy3UgZ6LnGfwqvMKmGlLA=="
+    "BkaWXmifXj2cXOp5uGNH8H6B8smXkxP08iV7+kMRxR9O1vx4bQqaCXAOHMrZWZ7KTOyp9luf4XpHzo5LFcx4FrQ=="
     "BcRDjHJXyrxAcmTYz828Az+SYYdsmh81HZtcjgNizEf1t0DoIxU60cC1Kj5sx1e0/8RgBPsQtjkQGAhI3MSlfqQ==",
     "BMSYfgBOR0BZeeCm9aH1UrFr0+oOQZP2sGrcGJR5XMR8SZ3nTlvrZzhHJMWfjQUNbCKYzpjmSz8CubVjQ3hidxg==",
     "Bd3cF86OH9kaPHy19Ozmnm8KB4FzN3dxGQdtAKcglROFG63Vik+DgpfP6u+zsuOOXzTzP80QLERXTy4R63jhCrA==",

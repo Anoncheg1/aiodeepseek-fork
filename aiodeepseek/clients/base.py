@@ -5,7 +5,7 @@ import json
 import random
 import time
 from typing import Dict, Optional, Any
-
+import uuid
 import aiohttp
 
 from aiodeepseek.data.constants import BASE_URL, COMPLETION_PATH, HEADERS
@@ -15,7 +15,6 @@ from aiodeepseek.log import _log_request, _log_response, _log_str
 from aiodeepseek.pow.pow import solve_pow
 from aiodeepseek.types.exceptions import DeepSeekError, raise_for_api_response
 from aiodeepseek.types.exceptions._classes import PowNotSolvedError
-
 
 class _BaseClient:
     """Base HTTP client for the DeepSeek API.
@@ -36,9 +35,11 @@ class _BaseClient:
         self,
         timeout: Optional[float] = None,
         device_id: Optional[str] = None,
+        shumei_device_id: Optional[str] = None,
     ) -> None:
         self._timeout: Optional[float] = timeout
-        self._device_id: str = device_id or get_device_id()
+        self._device_id: str = device_id or str(uuid.uuid4())
+        self._shumei_device_id = device_id or get_device_id()
         self._session: Optional[aiohttp.ClientSession] = None
         self._rangers_id: str = str(random.randint(10**18, 10**19 - 1))
         self._validated_tokens: set[str] = set()
@@ -111,23 +112,21 @@ class _BaseClient:
 
     async def _fetch_user_info(
         self,
-        user_token: str,
         timeout: Optional[float] = None,
-        *,
-        force: bool = False,
     ) -> Dict[str, Any]:
         """Call GET /api/v0/users/current, print user info, return biz_data.
 
         Used for token validation + debugging. The server echoes the same
         token back in `biz_data.token` — this is NOT a token exchange.
         """
-        if not force and user_token in self._validated_tokens:
-            return {}  # already validated this run
-
+        fetch_path = "/api/v0/users/current"
+        url = BASE_URL + fetch_path
         assert self._session is not None, "Session not started"
+        assert self.token is not None, "No Token"
+
         effective = self._effective_timeout(timeout)
-        url = BASE_URL + "/api/v0/users/current"
-        req_headers = {**HEADERS, "Authorization": f"Bearer {user_token}"}
+        req_headers = {**HEADERS, "Authorization": f"Bearer {self.token}",
+                       }
         if self._device_id:
             req_headers["x-device-id"] = self._device_id
             req_headers["x-device-model"] = ""
@@ -155,8 +154,37 @@ class _BaseClient:
             f" need_birthday={biz_data.get('need_birthday')!r}"
         )
 
-        self._validated_tokens.add(user_token)
         return biz_data
+
+    async def fetch_chat_status(self, timeout: Optional[float] = None):
+        "Send without body"
+        chat_status_path = "/api/v0/chat/status"
+        url = BASE_URL + chat_status_path
+        assert self._session is not None, "Session not started"
+        assert self.token is not None, "No Token"
+
+        effective = self._effective_timeout(timeout)
+        req_headers = {**HEADERS,
+                       "Authorization": f"Bearer {self.token}",
+                       }
+        if self._device_id:
+            req_headers["x-device-id"] = self._device_id
+            req_headers["x-device-model"] = ""
+
+        _log_request("FETCH CHAT STATUS REQUEST", url, req_headers, None)
+
+        async with self._session.get(
+            url,
+            headers=req_headers,
+            timeout=self._aiohttp_timeout(effective),
+        ) as resp:
+            data = await self._read_json(resp, "FETCH CHAT STATUS RESPONSE")
+
+        raise_for_api_response("fetch_chat_status", data)
+
+        biz_data = data["data"]["biz_data"]
+
+        _log_str("f[aiodeepseek] chat status: {biz_data}")
 
 
     async def create_chat_session(
@@ -164,10 +192,12 @@ class _BaseClient:
         timeout: Optional[float] = None,
     ) -> str:
         """Initialize a DeepSeek chat session and return its id.
+        Without pow challange
 
         Args:
             token: Valid userToken (same one used for /users/current).
             timeout: Per-call timeout override; falls back to instance default.
+
 
         Returns:
             Chat session id string.
@@ -178,8 +208,10 @@ class _BaseClient:
         assert self._session is not None, "Session not started"
 
         # ---- create session using the same token ------------------------
+        create_path = "/api/v0/chat_session/create"
+        url = BASE_URL + create_path
         effective = self._effective_timeout(timeout)
-        url = BASE_URL + "/api/v0/chat_session/create"
+
         req_headers: Dict[str, str] = {
             **HEADERS,
             "Authorization": f"Bearer {self.token}",
@@ -201,12 +233,76 @@ class _BaseClient:
 
         raise_for_api_response("create_session", data)
 
+        # data["data"]["biz_data"]["chat_session"]["current_message_id"]
         return data["data"]["biz_data"]["chat_session"]["id"]
 
-    async def create_chat_session_spec(
+
+    async def delete_all(self, timeout: Optional[float] = None):
+        url = BASE_URL + "/api/v0/chat_session/delete_all"
+        req_headers: Dict[str, str] = {
+            **HEADERS,
+            "Authorization": f"Bearer {self.token}",
+        }
+        if self._device_id:
+            req_headers["x-device-id"] = self._device_id
+            req_headers["x-device-model"] = ""
+
+        effective = self._effective_timeout(timeout)
+        _log_request("DELETE ALL POST", url, req_headers)
+        async with self._session.post(
+            url,
+            headers=req_headers,
+            timeout=self._aiohttp_timeout(effective),
+        ) as resp:
+            _log_str(f"delete_all: {resp}")
+
+    async def delete_chat_session(
         self,
         timeout: Optional[float] = None,
     ) -> str:
+        """Initialize a DeepSeek chat session and return its id.
+
+        Args:
+            token: Valid userToken (same one used for /users/current).
+            timeout: Per-call timeout override; falls back to instance default.
+
+        Returns:
+            Chat session id string.
+
+        Raises:
+            DeepSeekError: If the API returns a non-zero status code.
+        """
+        assert self._session is not None, "Session not started"
+
+        delete_path = "/api/v0/chat_session/delete"
+        url = BASE_URL + delete_path
+
+        effective = self._effective_timeout(timeout)
+        req_headers: Dict[str, str] = {
+            **HEADERS,
+            "Authorization": f"Bearer {self.token}",
+        }
+        if self._device_id:
+            req_headers["x-device-id"] = self._device_id
+            req_headers["x-device-model"] = ""
+
+        req_body: Dict[str, list[str]] = {"chat_session_ids": [self._session_id]}
+
+        _log_request("DELETE SESSION REQUEST", url, req_headers, req_body)
+
+        async with self._session.post(
+            url,
+            json=req_body,
+            headers=req_headers,
+            timeout=self._aiohttp_timeout(effective),
+        ) as resp:
+            data = await self._read_json(resp, "DELETE SESSION RESPONSE")
+
+        raise_for_api_response("delete_session", data)
+
+        assert data["code"] == 0
+
+    async def create_chat_session_spec(self, timeout: Optional[float] = None):
         """Create a new chat conversation via POST /api/v0/chat/conversations
         and assign it to self._session_id.
         Enforce a new chat, when parent_message_id should set to None.
@@ -222,32 +318,34 @@ class _BaseClient:
         assert self._session is not None, "Session not started"
 
         # ---- validate token once and print user info --------------------
-        await self._fetch_user_info(self.token, timeout=timeout)
+        # await self._fetch_user_info(timeout=timeout)
+        await self.delete_chat_session(timeout=timeout)
 
         # ---- create session using the same token ------------------------
         effective = self._effective_timeout(timeout)
-        url = BASE_URL + "/api/v0/chat/conversations"
-        req_headers: Dict[str, str] = {
-            **HEADERS,
-            "Authorization": f"Bearer {self.token}",
-        }
-        if self._device_id:
-            req_headers["x-device-id"] = self._device_id
-            req_headers["x-device-model"] = ""
+        # url = BASE_URL + "/api/v0/chat/conversations"
+        # req_headers: Dict[str, str] = {
+        #     **HEADERS,
+        #     "Authorization": f"Bearer {self.token}",
+        # }
+        # if self._device_id:
+        #     req_headers["x-device-id"] = self._device_id
+        #     req_headers["x-device-model"] = ""
 
-        req_body: Dict[str, int] = None # {"character_id": 1}
+        # req_body: Dict[str, int] = None # {"character_id": 1}
 
-        _log_request("CREATE SESSION-SPEC REQUEST", url, req_headers, req_body)
+        # _log_request("CREATE SESSION-SPEC REQUEST", url, req_headers, req_body)
 
-        async with self._session.post(
-            url,
-            json=req_body,
-            headers=req_headers,
-            timeout=self._aiohttp_timeout(effective),
-        ) as resp:
-            _log_str(f"create_session-spec: {resp}")
+        # async with self._session.post(
+        #     url,
+        #     json=req_body,
+        #     headers=req_headers,
+        #     timeout=self._aiohttp_timeout(effective),
+        # ) as resp:
+        #     _log_str(f"create_session-spec: {resp}")
 
         self._session_id = await self.create_chat_session(timeout=timeout)
+
         _log_str(f"set self._session_id to {self._session_id}")
 
     async def _get_pow_challenge(
