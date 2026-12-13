@@ -56,7 +56,7 @@ class DeepSeekClient(_FilesClient):
 
     @property
     def token(self) -> Optional[str]:
-        """The current bearer token, or ``None`` if not yet authenticated."""
+        """Read-only: Bearer token, or ``None`` if not yet authenticated."""
         return self._token
 
     async def open(self) -> None:

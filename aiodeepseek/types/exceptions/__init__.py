@@ -3,6 +3,7 @@ from __future__ import annotations
 from aiodeepseek.types.exceptions._classes import (
     AioDeepSeekError,
     AuthorizationError,
+    ChallengeRequired,
     DeepSeekAPIError,
     DeepSeekBizError,
     DeepSeekError,
